@@ -7,6 +7,8 @@ export interface FingerprintMessages {
     teaser_match: string;
     teaser_differs: string;
     teaser_edit_label: string;
+    teaser_fingerprint: string;
+    teaser_bytes: string;
 }
 
 interface Props {
@@ -16,28 +18,36 @@ interface Props {
     messages: FingerprintMessages;
 }
 
-function HashGroups({ hash, against }: { hash: string; against?: string }) {
-    const groups = Array.from({ length: Math.ceil(hash.length / 8) }, (_, n) => ({
-        offset: n * 8,
-        text: hash.slice(n * 8, n * 8 + 8),
+const encoder = new TextEncoder();
+
+/**
+ * A SHA-256 fingerprint set as a fixed 4 x 16 grid, so it never reflows with the screen.
+ * Against another fingerprint, every character that differs is marked.
+ */
+function FingerprintGrid({ hash, against, label }: { hash: string; against?: string; label: string }) {
+    const cells = Array.from({ length: 64 }, (_, position) => ({
+        position,
+        char: hash[position] ?? '',
+        differs: against !== undefined && against[position] !== hash[position],
     }));
     return (
-        <code className="print__hash">
-            {groups.map(({ offset, text: group }) => {
-                const differs = against ? against.slice(offset, offset + 8) !== group : false;
-                return (
-                    <span key={offset} data-diff={differs ? 'true' : 'false'}>
-                        {group}
+        <figure className="fcard__print">
+            <figcaption>{label}</figcaption>
+            <span className="visually-hidden">{hash}</span>
+            <code className="fgrid" aria-hidden="true">
+                {cells.map((cell) => (
+                    <span key={cell.position} data-diff={cell.differs ? 'true' : 'false'}>
+                        {cell.char}
                     </span>
-                );
-            })}
-        </code>
+                ))}
+            </code>
+        </figure>
     );
 }
 
 /**
- * Two copies of one real transcript line: the sealed one and an editable one.
- * The visitor's browser fingerprints their copy on every keystroke.
+ * Two copies of one real transcript line, each shown as a sealed file: the recorded one
+ * and an editable one. The visitor's browser fingerprints their copy on every keystroke.
  */
 export default function FingerprintDemo({ line, lineHash, messages }: Props) {
     const [copy, setCopy] = useState(line);
@@ -46,7 +56,7 @@ export default function FingerprintDemo({ line, lineHash, messages }: Props) {
 
     useEffect(() => {
         let cancelled = false;
-        sha256Hex(new TextEncoder().encode(copy)).then((hash) => {
+        sha256Hex(encoder.encode(copy)).then((hash) => {
             if (!cancelled) {
                 setCopyHash(hash);
             }
@@ -57,38 +67,46 @@ export default function FingerprintDemo({ line, lineHash, messages }: Props) {
     }, [copy]);
 
     const matches = copyHash === lineHash;
+    const bytes = (text: string) => messages.teaser_bytes.replace('{count}', String(encoder.encode(text).length));
 
     return (
-        <div className="print__pair" data-testid="fingerprint-demo">
-            <div className="print__side">
-                <p className="print__label">{messages.teaser_original}</p>
-                <p className="print__line">{line}</p>
-                <HashGroups hash={lineHash} />
-                <p className="print__status">
+        <div className="fcards" data-testid="fingerprint-demo">
+            <article className="fcard" aria-labelledby={`${editId}-original`}>
+                <header className="fcard__head">
+                    <h3 id={`${editId}-original`}>{messages.teaser_original}</h3>
+                    <span className="fcard__meta">{bytes(line)}</span>
+                </header>
+                <p className="fcard__line">{line}</p>
+                <FingerprintGrid hash={lineHash} label={messages.teaser_fingerprint} />
+                <footer className="fcard__foot">
                     <span className="tag tag--in">{messages.teaser_match}</span>
-                </p>
-            </div>
-            <div className="print__side">
-                <label className="print__label" htmlFor={editId}>
-                    {messages.teaser_yours}
-                    <span className="visually-hidden">, {messages.teaser_edit_label}</span>
+                </footer>
+            </article>
+
+            <article className="fcard fcard--yours" aria-labelledby={`${editId}-yours`}>
+                <header className="fcard__head">
+                    <h3 id={`${editId}-yours`}>{messages.teaser_yours}</h3>
+                    <span className="fcard__meta">{bytes(copy)}</span>
+                </header>
+                <label className="visually-hidden" htmlFor={editId}>
+                    {messages.teaser_edit_label}
                 </label>
                 <textarea
                     id={editId}
-                    className="print__edit"
+                    className="fcard__line fcard__edit"
                     rows={2}
                     spellCheck={false}
                     value={copy}
                     onChange={(event) => setCopy(event.target.value)}
                     data-testid="fingerprint-input"
                 />
-                <HashGroups hash={copyHash} against={lineHash} />
-                <p className="print__status" role="status" aria-live="polite" data-testid="fingerprint-status">
+                <FingerprintGrid hash={copyHash} against={lineHash} label={messages.teaser_fingerprint} />
+                <footer className="fcard__foot" role="status" aria-live="polite" data-testid="fingerprint-status">
                     <span className={matches ? 'tag tag--in' : 'tag tag--out'}>
                         {matches ? messages.teaser_match : messages.teaser_differs}
                     </span>
-                </p>
-            </div>
+                </footer>
+            </article>
         </div>
     );
 }

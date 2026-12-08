@@ -473,68 +473,123 @@ a:hover {
 .print__head .lead {
     color: var(--color-ink-2);
 }
-.print__pair {
+/* Each copy is a sealed file: a card with a folded corner, its fingerprint on a fixed 4 x 16 grid. */
+.fcards {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--gap-columns);
-    border-top: var(--rule-hair) solid var(--color-ink);
+    padding-block-end: var(--space-xl);
 }
-.print__side {
+.fcard {
+    --fold: 32px;
+    position: relative;
     display: grid;
-    gap: var(--space-md);
-    align-content: start;
-    padding-block: var(--space-xl);
+    grid-template-rows: auto auto auto 1fr;
+    gap: var(--space-lg);
+    padding: var(--space-xl) var(--space-xl) var(--space-lg);
+    background: var(--color-paper-2);
+    border: var(--rule-hair) solid var(--color-rule);
+    border-radius: var(--radius-card);
+    border-top-right-radius: 0;
+    min-width: 0;
 }
-.print__side + .print__side {
+.fcard::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--rule-hair) * -1);
+    right: calc(var(--rule-hair) * -1);
+    width: var(--fold);
+    height: var(--fold);
+    background: linear-gradient(225deg, var(--color-paper) 50%, var(--color-paper-3) 50%);
+    border-bottom: var(--rule-hair) solid var(--color-rule);
     border-left: var(--rule-hair) solid var(--color-rule);
-    padding-inline-start: var(--gap-columns);
+    border-bottom-left-radius: 6px;
 }
-.print__label {
-    font-size: var(--text-sm);
+.fcard__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-md);
+    padding-inline-end: var(--fold);
+}
+.fcard__head h3 {
+    font-size: var(--text-2xl);
+    line-height: 1.1;
+}
+.fcard__meta {
+    font-family: var(--font-outlier);
+    font-size: var(--text-xs);
     color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
-.print__line {
+.fcard__line {
+    margin: 0;
     font-family: var(--font-read);
-    font-size: var(--text-section);
-    line-height: 1.12;
-    letter-spacing: -0.01em;
+    font-size: var(--text-xl);
+    line-height: 1.3;
     color: var(--color-ink);
-    text-wrap: balance;
-    min-height: 2.3em;
+    height: calc(2lh + var(--space-xs));
+    padding: 0 0 var(--space-xs);
+    border-bottom: var(--rule-hair) solid transparent;
+    overflow: hidden;
+    overflow-wrap: break-word;
 }
-.print__edit {
-    font-family: var(--font-read);
-    font-size: var(--text-section);
-    line-height: 1.12;
-    letter-spacing: -0.01em;
-    color: var(--color-ink);
+.fcard__edit {
+    display: block;
     width: 100%;
     resize: none;
+    background: transparent;
     border: 0;
     border-bottom: var(--rule-hair) dashed var(--color-muted);
-    background: transparent;
-    padding: 0 0 var(--space-xs);
-    min-height: 2.3em;
-    field-sizing: content;
+    border-radius: 0;
 }
-.print__edit:focus-visible {
+.fcard__edit:hover {
+    border-bottom-color: var(--color-ink);
+}
+.fcard__edit:focus-visible {
     outline: 2px solid var(--color-focus);
     outline-offset: 4px;
 }
-.print__hash {
-    font-family: var(--font-outlier);
-    font-size: var(--text-md);
-    line-height: 1.7;
-    color: var(--color-ink-2);
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: 0.6ch;
-    word-break: break-all;
+.fcard__print {
+    margin: 0;
+    display: grid;
+    gap: var(--space-xs);
 }
-.print__hash span[data-diff="true"] {
+.fcard__print figcaption {
+    font-size: var(--text-sm);
+    color: var(--color-muted);
+}
+.fgrid {
+    display: grid;
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+    font-family: var(--font-outlier);
+    font-size: clamp(0.75rem, 0.6rem + 0.45vw, 1.0625rem);
+    line-height: 1.9;
+    color: var(--color-ink-2);
+    text-align: center;
+    border-top: var(--rule-hair) solid var(--color-rule);
+    border-left: var(--rule-hair) solid var(--color-rule);
+}
+.fgrid span {
+    border-right: var(--rule-hair) solid var(--color-rule-2);
+    border-bottom: var(--rule-hair) solid var(--color-rule-2);
+    transition:
+        background-color var(--dur-micro) var(--ease-out),
+        color var(--dur-micro) var(--ease-out);
+}
+.fgrid span:nth-child(16n) {
+    border-right-color: var(--color-rule);
+}
+.fgrid span:nth-child(n + 49) {
+    border-bottom-color: var(--color-rule);
+}
+.fgrid span[data-diff="true"] {
+    background: var(--color-alert-soft);
     color: var(--color-alert);
 }
-.print__status {
+.fcard__foot {
+    align-self: end;
     min-height: 1lh;
 }
 .print__foot {
@@ -549,14 +604,12 @@ a:hover {
 }
 @media (max-width: 60rem) {
     .print__head,
-    .print__pair {
+    .fcards {
         grid-template-columns: minmax(0, 1fr);
         gap: var(--space-md);
     }
-    .print__side + .print__side {
-        border-left: 0;
-        border-top: var(--rule-hair) solid var(--color-rule);
-        padding-inline-start: 0;
+    .fcard {
+        padding: var(--space-lg) var(--space-md) var(--space-md);
     }
 }
 
