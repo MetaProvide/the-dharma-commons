@@ -67,14 +67,24 @@ export function formatBytes(bytes: number, locale: Locale = defaultLocale): stri
     }).format(value);
 }
 
-/** "3:27:08" -> "3 h 27 min", for people rather than players. */
+/**
+ * "3:27:08" -> "3 h 27 min", "0:01:44" -> "1 min 44 s", "0:00:56" -> "56 s": for people rather than players.
+ * Accepts "H:MM:SS" or "M:SS".
+ */
 export function formatDuration(label: string | null): string | null {
     if (!label) {
         return null;
     }
     const parts = label.split(':').map(Number);
-    const [hours, minutes] = parts.length === 3 ? parts : [0, parts[0] ?? 0];
-    return hours > 0 ? `${hours} h ${minutes} min` : `${minutes} min`;
+    const [hours = 0, minutes = 0, seconds = 0] = parts.length === 3 ? parts : [0, parts[0], parts[1]];
+    const nbsp = ' ';
+    if (hours > 0) {
+        return `${hours}${nbsp}h ${minutes}${nbsp}min`;
+    }
+    if (minutes > 0) {
+        return seconds > 0 ? `${minutes}${nbsp}min ${seconds}${nbsp}s` : `${minutes}${nbsp}min`;
+    }
+    return `${seconds}${nbsp}s`;
 }
 
 export function wordCount(text: string | null): number {

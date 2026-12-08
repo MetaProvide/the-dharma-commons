@@ -141,14 +141,88 @@ async function readTranscript(
     return Buffer.from(bytes).toString('utf8');
 }
 
+const metadataCache = join(process.cwd(), '.cache', 'metadata');
+
+interface SwarmMetadata {
+    duration_seconds?: number;
+    files?: Record<string, { duration_seconds?: number }> | { path: string; duration_seconds?: number }[];
+}
+
+/**
+ * Reads the collection's own metadata.json from Swarm (the record packaged with the files),
+ * cached in `.cache/metadata/`. Returns null when no gateway answers, so the build falls
+ * back to the snapshot rather than failing on an optional fact.
+ */
+async function readSwarmMetadata(reference: string): Promise<SwarmMetadata | null> {
+    const cachePath = join(metadataCache, `${reference}.json`);
+    try {
+        return JSON.parse(await readFile(cachePath, 'utf8')) as SwarmMetadata;
+    } catch {
+        // Not cached yet: fetch it from Swarm below.
+    }
+    for (let attempt = 0; attempt < 3; attempt++) {
+        for (const gateway of gateways) {
+            try {
+                const response = await fetch(`${gateway}/${reference}/metadata.json`, {
+                    signal: AbortSignal.timeout(30_000),
+                });
+                if (!response.ok) {
+                    continue;
+                }
+                const text = await response.text();
+                const metadata = JSON.parse(text) as SwarmMetadata;
+                await mkdir(metadataCache, { recursive: true });
+                await writeFile(cachePath, text);
+                return metadata;
+            } catch {
+                // Try the next gateway.
+            }
+        }
+        await new Promise((resolve) => setTimeout(resolve, 2000 * (attempt + 1)));
+    }
+    return null;
+}
+
+/** "H:MM:SS", the same shape as Joyma's durationLabel. */
+function durationLabel(seconds: number): string {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const rest = Math.round(seconds % 60);
+    return `${hours}:${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}`;
+}
+
+/**
+ * The length of the teaching's recording as packaged on Swarm: the media file's own
+ * duration_seconds, or the collection's top-level one in the older metadata shape.
+ */
+function swarmDuration(metadata: SwarmMetadata | null, mediaPath: string | undefined): number | null {
+    if (!metadata) {
+        return null;
+    }
+    const files = Array.isArray(metadata.files)
+        ? metadata.files
+        : Object.entries(metadata.files ?? {}).map(([path, file]) => ({ path, ...file }));
+    const fromFile = files.find((file) => file.path === mediaPath)?.duration_seconds;
+    const seconds = fromFile ?? metadata.duration_seconds;
+    return typeof seconds === 'number' && seconds > 0 ? seconds : null;
+}
+
 const teachings = defineCollection({
     loader: async () =>
         Promise.all(
-            snapshot.teachings.map(async (teaching) => ({
-                id: teaching.summary.id,
-                ...teaching,
-                transcript: await readTranscript(teaching.reference, teaching.files),
-            })),
+            snapshot.teachings.map(async (teaching) => {
+                const mediaPath = teaching.files.find((file) => file.kind === 'audio' || file.kind === 'video')?.path;
+                const seconds = swarmDuration(await readSwarmMetadata(teaching.reference), mediaPath);
+                return {
+                    id: teaching.summary.id,
+                    ...teaching,
+                    summary: {
+                        ...teaching.summary,
+                        durationLabel: seconds !== null ? durationLabel(seconds) : teaching.summary.durationLabel,
+                    },
+                    transcript: await readTranscript(teaching.reference, teaching.files),
+                };
+            }),
         ),
     schema: teachingSchema,
 });

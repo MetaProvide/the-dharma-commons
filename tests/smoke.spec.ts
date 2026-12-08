@@ -46,6 +46,8 @@ test.describe('home', () => {
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('Teachings, kept in common.');
         await expect(page.getByTestId('scatter-figure')).toBeVisible();
         await expect(page.getByTestId('teaching-row')).toHaveCount(teachings.length);
+        // Every teaching shows its length, read from the metadata.json packaged on Swarm.
+        await expect(page.locator('.index__facts .length')).toHaveCount(teachings.length);
         await expect(page.getByTestId('teaching-row').first()).toContainText('The need for Wisdom and Compassion');
         const credit = page.getByRole('link', { name: 'Powered by MetaProvide' });
         await expect(credit).toHaveAttribute('href', 'https://metaprovide.org/archive/');
@@ -116,6 +118,7 @@ test.describe('teaching page', () => {
         const video = teachings.find((teaching) => teaching.summary.formats.includes('video'));
         await page.goto(`/teachings/${video?.summary.id}`);
         await expect(page.locator('video[data-testid="player"]')).toHaveCount(1);
+        await expect(page.locator('.facts')).toContainText('Length');
     });
 });
 
